@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="pa">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Live Punjabi Radios</title>
+
+  <!-- HLS support for .m3u8 streams in Chrome/Edge/Firefox -->
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+
+  <style>
+    :root {
+      --blue: #1d4ed8;
+      --blue-dark: #163ea8;
+      --soft-blue: #e0ecfe;
+      --soft-blue-2: #f3f7fb;
+      --border: #d9e4f5;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --success: #16a34a;
+      --danger: #dc2626;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: Arial, Helvetica, sans-serif;
+      background: var(--soft-blue-2);
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      min-height: 100vh;
+      margin: 0;
+      padding: 28px 12px;
+      color: var(--text);
+    }
+
+    .player-box {
+      background: #fff;
+      padding: 22px;
+      border-radius: 16px;
+      box-shadow: 0 4px 18px rgba(0,0,0,0.12);
+      text-align: left;
+      max-width: 680px;
+      width: 100%;
+      border: 1px solid var(--border);
+    }
+
+    .top-bar {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+
+    h2 {
+      margin: 0;
+      color: var(--blue);
+      font-size: 24px;
+      line-height: 1.2;
+    }
+
+    .small-note {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.4;
+    }
+
+    .now-card {
+      background: linear-gradient(135deg, #e0ecfe, #ffffff);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      margin: 14px 0;
+    }
+
+    .now-label {
+      color: var(--muted);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      margin-bottom: 4px;
+    }
+
+    .now-title {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--blue-dark);
+      margin-bottom: 10px;
+    }
+
+    audio {
+      width: 100%;
+      margin-top: 6px;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr auto auto;
+      gap: 8px;
+      align-items: center;
+      margin: 12px 0 14px;
+    }
+
+    input[type="search"] {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 11px 14px;
+      font-size: 14px;
+      outline: none;
+    }
+
+    input[type="search"]:focus {
+      border-color: var(--blue);
+      box-shadow: 0 0 0 3px rgba(29, 78, 216, .12);
+    }
+
+    button, .link-button {
+      border: 0;
+      border-radius: 999px;
+      padding: 10px 14px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      background: var(--blue);
+      color: white;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      white-space: nowrap;
+    }
+
+    button:hover, .link-button:hover {
+      background: var(--blue-dark);
+    }
+
+    .stop-btn {
+      background: #eef2ff;
+      color: var(--blue-dark);
+      border: 1px solid var(--border);
+    }
+
+    .stop-btn:hover {
+      background: #dbeafe;
+    }
+
+    .status {
+      min-height: 20px;
+      margin: 10px 0 8px;
+      font-size: 14px;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    .status.error {
+      color: var(--danger);
+      font-weight: 700;
+    }
+
+    .status.ok {
+      color: var(--success);
+      font-weight: 700;
+    }
+
+    .station-list {
+      display: grid;
+      gap: 10px;
+      max-height: 520px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .station {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      gap: 12px;
+      align-items: center;
+      background: #fff;
+      transition: transform .12s ease, box-shadow .12s ease, border-color .12s ease;
+      cursor: pointer;
+    }
+
+    .station:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 14px rgba(29, 78, 216, .08);
+      border-color: #a7c3f7;
+    }
+
+    .station.active {
+      background: var(--soft-blue);
+      border-color: var(--blue);
+      box-shadow: 0 6px 16px rgba(29, 78, 216, .12);
+    }
+
+    .station input {
+      position: absolute;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .switch {
+      width: 46px;
+      height: 26px;
+      border-radius: 999px;
+      background: #d1d5db;
+      position: relative;
+      display: inline-block;
+      flex-shrink: 0;
+      transition: background .16s ease;
+    }
+
+    .switch::after {
+      content: "";
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #fff;
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      box-shadow: 0 1px 4px rgba(0,0,0,.25);
+      transition: transform .16s ease;
+    }
+
+    .station.active .switch {
+      background: var(--blue);
+    }
+
+    .station.active .switch::after {
+      transform: translateX(20px);
+    }
+
+    .station-name {
+      font-size: 15px;
+      font-weight: 700;
+      color: #111827;
+      margin-bottom: 4px;
+      line-height: 1.25;
+    }
+
+    .station-meta {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.2;
+    }
+
+    .badge {
+      background: #eef2ff;
+      color: #3730a3;
+      border: 1px solid #dbeafe;
+      border-radius: 999px;
+      padding: 3px 8px;
+      font-weight: 700;
+    }
+
+    .mini-actions {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .open-link {
+      color: var(--blue);
+      font-size: 12px;
+      font-weight: 700;
+      text-decoration: none;
+      padding: 7px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #fff;
+      white-space: nowrap;
+    }
+
+    .open-link:hover {
+      background: #eef2ff;
+    }
+
+    .footer-note {
+      border-top: 1px solid var(--border);
+      margin-top: 14px;
+      padding-top: 12px;
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    @media (max-width: 560px) {
+      .player-box {
+        padding: 16px;
+      }
+
+      .controls {
+        grid-template-columns: 1fr;
+      }
+
+      .station {
+        grid-template-columns: auto 1fr;
+      }
+
+      .mini-actions {
+        grid-column: 2;
+        justify-content: flex-start;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="player-box">
+    <div class="top-bar">
+      <div>
+        <h2>ਲਾਈਵ ਪੰਜਾਬੀ ਰੇਡੀਓ</h2>
+        <p class="small-note">ਇੱਕ switch ON ਕਰੋ — ਇੱਕ ਸਮੇਂ ਸਿਰਫ਼ ਇੱਕ radio ਚੱਲੇਗਾ।</p>
+      </div>
+      <a class="link-button" href="https://sgpc.net/live-kirtan-sri-harmandir-sahib-128-kbps/" target="_blank" rel="noopener">SGPC</a>
+    </div>
+
+    <section class="now-card" aria-live="polite">
+      <div class="now-label">Now playing</div>
+      <div class="now-title" id="nowTitle">ਕੋਈ station selected ਨਹੀਂ</div>
+      <audio id="radioPlayer" controls preload="none">
+        Your browser does not support the audio player.
+      </audio>
+    </section>
+
+    <div class="controls">
+      <input id="searchBox" type="search" placeholder="Search Punjabi radio..." autocomplete="off" />
+      <button id="reloadBtn" type="button">Load more</button>
+      <button id="stopBtn" type="button" class="stop-btn">Stop</button>
+    </div>
+
+    <div id="status" class="status">Punjabi radio list loading...</div>
+    <div id="stationList" class="station-list"></div>
+
+    <div class="footer-note">
+      Note: Some online radio streams change their URLs or block browser playback. If a station does not play, try another station or use the small “Open” link beside it.
+    </div>
+  </main>
+
+  <script>
+    const curatedStations = [
+      {
+        name: "SGPC Live Gurbani - Sri Harmandir Sahib",
+        url: "https://live.sgpc.net:8442/;20nocache=889869",
+        homepage: "https://sgpc.net/live-kirtan-sri-harmandir-sahib-128-kbps/",
+        tag: "Official Gurbani",
+        country: "Punjab",
+        source: "Curated"
+      },
+      {
+        name: "AIR Punjabi / Akashvani Punjabi",
+        url: "https://airpunjabi-lh.akamaihd.net/i/airpunjabi_1@507822/master.m3u8",
+        homepage: "https://akashvani.gov.in/radio/live.php",
+        tag: "News / Talk",
+        country: "India",
+        source: "Curated"
+      },
+      {
+        name: "Desi Radio 1602 AM UK",
+        url: "http://desi.canstream.co.uk:8001/live.mp3",
+        homepage: "https://desiradio.org.uk/listen-now/",
+        tag: "Community",
+        country: "United Kingdom",
+        source: "Curated"
+      }
+    ];
+
+    const apiUrls = [
+      "https://de1.api.radio-browser.info/json/stations/search?language=punjabi&hidebroken=true&order=clickcount&reverse=true&limit=150",
+      "https://de1.api.radio-browser.info/json/stations/search?tag=punjabi&hidebroken=true&order=clickcount&reverse=true&limit=150",
+      "https://de1.api.radio-browser.info/json/stations/search?name=punjabi&hidebroken=true&order=clickcount&reverse=true&limit=150"
+    ];
+
+    const player = document.getElementById("radioPlayer");
+    const stationList = document.getElementById("stationList");
+    const nowTitle = document.getElementById("nowTitle");
+    const statusBox = document.getElementById("status");
+    const searchBox = document.getElementById("searchBox");
+    const reloadBtn = document.getElementById("reloadBtn");
+    const stopBtn = document.getElementById("stopBtn");
+
+    let stations = [...curatedStations];
+    let currentIndex = null;
+    let hls = null;
+
+    function normalizeStation(item) {
+      const url = item.url_resolved || item.url || "";
+      return {
+        name: item.name || "Punjabi Radio",
+        url,
+        homepage: item.homepage || item.url || "#",
+        tag: item.tags ? item.tags.split(",").slice(0, 2).join(" / ") : "Punjabi",
+        country: item.country || item.state || "Online",
+        source: "Radio Browser",
+        uuid: item.stationuuid || ""
+      };
+    }
+
+    function setStatus(message, type = "") {
+      statusBox.textContent = message;
+      statusBox.className = "status" + (type ? " " + type : "");
+    }
+
+    function isHlsUrl(url) {
+      return /\.m3u8($|\?)/i.test(url);
+    }
+
+    function destroyHls() {
+      if (hls) {
+        hls.destroy();
+        hls = null;
+      }
+    }
+
+    function clearPlayer() {
+      destroyHls();
+      player.pause();
+      player.removeAttribute("src");
+      player.load();
+    }
+
+    function playStation(index) {
+      const station = stations[index];
+      if (!station || !station.url) {
+        setStatus("This station does not have a playable stream URL.", "error");
+        return;
+      }
+
+      currentIndex = index;
+      clearPlayer();
+      renderStations();
+      nowTitle.textContent = station.name;
+      setStatus("Loading: " + station.name);
+
+      try {
+        if (isHlsUrl(station.url)) {
+          if (player.canPlayType("application/vnd.apple.mpegurl")) {
+            player.src = station.url;
+          } else if (window.Hls && Hls.isSupported()) {
+            hls = new Hls({ enableWorker: true });
+            hls.loadSource(station.url);
+            hls.attachMedia(player);
+          } else {
+            setStatus("This browser cannot play HLS .m3u8 streams. Try Safari or keep hls.js enabled.", "error");
+            return;
+          }
+        } else {
+          player.src = station.url;
+        }
+
+        const playPromise = player.play();
+        if (playPromise && typeof playPromise.catch === "function") {
+          playPromise
+            .then(() => setStatus("Playing: " + station.name, "ok"))
+            .catch(() => setStatus("Click the audio play button if autoplay is blocked by your browser.", "error"));
+        }
+      } catch (error) {
+        setStatus("Stream could not be played. Try the Open link or another station.", "error");
+      }
+    }
+
+    function stopPlayer() {
+      currentIndex = null;
+      clearPlayer();
+      nowTitle.textContent = "ਕੋਈ station selected ਨਹੀਂ";
+      setStatus("Stopped.");
+      renderStations();
+    }
+
+    function stationMatchesSearch(station) {
+      const q = searchBox.value.trim().toLowerCase();
+      if (!q) return true;
+      return [station.name, station.tag, station.country, station.source]
+        .join(" ")
+        .toLowerCase()
+        .includes(q);
+    }
+
+    function renderStations() {
+      const visibleStations = stations
+        .map((station, index) => ({ station, index }))
+        .filter(({ station }) => stationMatchesSearch(station));
+
+      stationList.innerHTML = "";
+
+      if (!visibleStations.length) {
+        stationList.innerHTML = "<div class='status'>No matching Punjabi station found.</div>";
+        return;
+      }
+
+      visibleStations.forEach(({ station, index }) => {
+        const isActive = index === currentIndex;
+        const row = document.createElement("label");
+        row.className = "station" + (isActive ? " active" : "");
+        row.setAttribute("for", "station-" + index);
+
+        const safeHomepage = station.homepage && station.homepage !== "#" ? station.homepage : station.url;
+
+        row.innerHTML = `
+          <input id="station-${index}" type="radio" name="stationSwitch" ${isActive ? "checked" : ""} />
+          <span class="switch" aria-hidden="true"></span>
+          <span class="station-info">
+            <span class="station-name">${escapeHtml(station.name)}</span>
+            <span class="station-meta">
+              <span class="badge">${escapeHtml(station.tag || "Punjabi")}</span>
+              <span>${escapeHtml(station.country || "Online")}</span>
+              <span>${escapeHtml(station.source || "")}</span>
+            </span>
+          </span>
+          <span class="mini-actions">
+            <a class="open-link" href="${escapeAttr(safeHomepage)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">Open</a>
+          </span>
+        `;
+
+        row.addEventListener("click", (event) => {
+          if (event.target.tagName.toLowerCase() === "a") return;
+          playStation(index);
+        });
+
+        stationList.appendChild(row);
+      });
+    }
+
+    function escapeHtml(value) {
+      return String(value)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+    }
+
+    function escapeAttr(value) {
+      return escapeHtml(value).replaceAll("`", "&#096;");
+    }
+
+    function mergeStations(list) {
+      const seen = new Set();
+      const combined = [];
+
+      [...curatedStations, ...list].forEach((station) => {
+        const urlKey = (station.url || "").trim().toLowerCase();
+        const nameKey = (station.name || "").trim().toLowerCase();
+        const key = urlKey || nameKey;
+        if (!key || seen.has(key)) return;
+        seen.add(key);
+        combined.push(station);
+      });
+
+      stations = combined;
+    }
+
+    async function loadMorePunjabiStations() {
+      setStatus("Loading Punjabi radio stations...");
+      reloadBtn.disabled = true;
+      reloadBtn.textContent = "Loading...";
+
+      try {
+        const responses = await Promise.allSettled(
+          apiUrls.map((url) => fetch(url, { headers: { "Accept": "application/json" } }).then((r) => r.json()))
+        );
+
+        const apiStations = responses
+          .filter((result) => result.status === "fulfilled" && Array.isArray(result.value))
+          .flatMap((result) => result.value)
+          .map(normalizeStation)
+          .filter((station) => station.url && /^https?:\/\//i.test(station.url));
+
+        mergeStations(apiStations);
+        renderStations();
+        setStatus(`Ready. ${stations.length} Punjabi radio stations loaded.`, "ok");
+      } catch (error) {
+        mergeStations([]);
+        renderStations();
+        setStatus("Only curated stations loaded. More stations could not be fetched right now.", "error");
+      } finally {
+        reloadBtn.disabled = false;
+        reloadBtn.textContent = "Load more";
+      }
+    }
+
+    player.addEventListener("playing", () => {
+      if (currentIndex !== null && stations[currentIndex]) {
+        setStatus("Playing: " + stations[currentIndex].name, "ok");
+      }
+    });
+
+    player.addEventListener("error", () => {
+      setStatus("This stream is not responding or the browser blocked it. Try another station or use Open.", "error");
+    });
+
+    searchBox.addEventListener("input", renderStations);
+    reloadBtn.addEventListener("click", loadMorePunjabiStations);
+    stopBtn.addEventListener("click", stopPlayer);
+
+    renderStations();
+    loadMorePunjabiStations();
+  </script>
+</body>
+</html>
